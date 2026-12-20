@@ -4,15 +4,15 @@
     
     <auxiliaryMessages>
         <!-- Auxiliary messages handle structural grammar logic that simple key-value pairs can't -->
-        <message type="BELONGS" 
+        <message auxType="BELONGS" 
                  selectorTag="plural" 
                  noMatch=":1 doesn't belong in :2." 
                  match=":1 don't belong in :2."/>
-        <message type="TRADE" 
+        <message auxType="TRADE" 
                  selectorTag="plural" 
                  noMatch="I've got :1 if you want, I'll do it for :2.|I've gor :1 if you're interested. I'll do it for :2."
                  match="I've got :1 if you like. I'll do them for :2."/>
-        <message type="PRICE" 
+        <message auxType="PRICE" 
                  selectorTag="plural" 
                  noMatch="It's worth :1."
                  match="They're worth :1."/>
@@ -22,9 +22,13 @@
         <itemSet roomTag="inside" itemIds="-10"/>
         <itemSet roomTag="outside" itemIds="-11"/>
         <itemSet roomTag="river" itemIds="-12"/>
+        <itemSet roomTag="home" itemIds="2"/>
+        <itemSet roomTag="telescreen-residential" itemIds="2"/>
+        <itemSet roomTag="telescreen-public" itemIds="-21"/>
+        <itemSet roomTag="telescreen-ministry" itemIds="2"/>
     </defaultItems>
     
-    
+    <!--
     <player inventory="1|-9|-101" 
             startRoom="1" 
             timeout="5" 
@@ -37,7 +41,7 @@
         A slouched, greying middle aged man. Your face is wrinkled, skin rough and badly shaven. 
         You are old well before your time.
     </player>  
-    <!--
+    -->
     <player inventory="-9|1|23|24|101|400|412|403|404|405|409|432|511|517|23|24|25|432|410|414" 
             startRoom="1"
             timeout="5"
@@ -46,13 +50,12 @@
             defaultCombatItem="-9"
             onDeathEvent="99999"
             quitGameNpc="99999"
-            itemName="ME" 
-            itemTags="male">
+            itemTags="male"
+            meTags="player">
         A slouched, greying middle aged man. Your face is wrinkled, skin rough and badly shaven. 
-        You are old well before your time.         
+        You are old well before your time.
     </player>
-    -->
-            
+    
     <genders default="male">
         <gender tag="male" pronoun="he" object="him"
                 possessive="his" possessivePronoun="his"
@@ -63,6 +66,9 @@
         <gender tag="they" pronoun="they" object="them"
                 possessive="their" possessivePronoun="theirs"
                 pluralise="plural"/>
+        <gender tag="it" pronoun="it" object="it"
+                possessive="its" possessivePronoun="theirs"
+                pluralise="single"/>
     </genders>
     
     <currency major="Dollars" minor="Cents" symbol="$" initialBalance="0"/>
@@ -124,11 +130,14 @@
     </interceptors>
     
     <handlerSelectionRules package="org.happysoft.games.action.handler.rules">
+        <rule name="CheckNoMatchAndNormalise" implementation="NoMatchButNormaliseRule"/>
         <rule name="CheckTargetObjectIsNotNull" implementation="TargetObjectIsNotNullRule"/>
         <rule name="CheckTargetObjectIsNull" implementation="TargetObjectIsNullRule"/>
         <rule name="CheckTargetObjectAcceptsItems" implementation="TargetObjectAcceptsItemsRule"/>
         <rule name="CheckTargetObjectIsLocal" implementation="TargetObjectIsLocalRule"/>
         <rule name="CheckTargetIsInFriendRoom" implementation="TargetObjectIsInFriendRoomRule"/>
+        <rule name="CheckActionObjectIsNotHere" implementation="ActionObjectIsNotHereRule"/>
+        <rule name="CheckTargetObjectIsNotHere" implementation="TargetObjectIsNotHereRule"/>
         <rule name="NoMatch" implementation="NoMatchRule"/>
     </handlerSelectionRules>
     
@@ -137,34 +146,27 @@
     <again>A|AGAIN|REDO</again>
     <me>ME|MYSELF|SELF</me>
     
-    <verbs defaultPackage="org.happysoft.games.action.handler">
+    <verbs defaultPackage="org.happysoft.games.action.handler" defaultNpcPackage="org.happysoft.games.action.handler.npc">
         <verb synonyms="LOOK|L" handler="AdverbHandler" acceptedPrepositions="AT|IN|WITH|USING|THROUGH">
             <help>
                 LOOK; redescribe the current location
                 LOOK UP [adjective] &lt;noun&gt; IN [adjective] &lt;noun&gt;; look something up in an index for example
                 LOOK THROUGH [adjective] &lt;noun&gt; [AT [adjective] &lt;noun&gt;]; look through something at something else
-                LOOK AT [adjective] &lt;noun&gt; WITH|USING [adjective] &lt;noun&gt;;
+                LOOK AT [adjective] &lt;noun&gt; WITH|USING [adjective] &lt;noun&gt;; look at something with something else
             </help>
             <adverbs defaultHandler="LookHandler">
-                <adverb adverbs="AT" handler="ExamineHandler" itemTag="viewer">
+                <adverb adverbs="AT|THROUGH|WITH" handler="ExamineHandler">
                     <rules>
-                        <!-- LOOK AT x THROUGH y --> 
+                        <!-- LOOK AT x WITH y --> 
                         <rule name="CheckTargetObjectIsNull" override="ExamineHandler"/>
+                        <rule name="CheckNoMatchAndNormalise" override="ExamineHandler" itemTag="viewer">You need something to enhance your view with.</rule>                      
                         <rule name="CheckTargetIsInFriendRoom" override="ItemActionListener" itemTag="viewable"/>
                         <rule name="CheckTargetObjectIsLocal" override="ItemActionListener" itemTag="magnifiable"/>
-                        <rule name="NoMatch" override="DefaultHandler">You don't need :1 to do that.</rule>
+                        <rule name="CheckActionObjectIsNotHere" override="DefaultHandler">You can't see :action: here.</rule>
+                        <rule name="NoMatch" override="ExamineHandler">You don't need :target: to do that.</rule>
                     </rules>
                 </adverb>
                 <adverb adverbs="UP" handler="DoTaskHandler"/>
-                <adverb adverbs="THROUGH" handler="ExamineHandler" itemTag="viewer">                               
-                    <rules>
-                        <!-- LOOK THROUGH x AT y --> 
-                        <rule name="CheckTargetObjectIsNull" override="ExamineHandler"/>
-                        <rule name="CheckTargetIsInFriendRoom" override="ItemActionListener" itemTag="viewable"/>
-                        <rule name="CheckTargetObjectIsLocal" override="ItemActionListener" itemTag="magnifiable"/>
-                        <rule name="NoMatch" override="DefaultHandler">You don't need :1 to do that.</rule>
-                    </rules>
-                </adverb>
             </adverbs>
         </verb>
         <verb synonyms="ATTACK|KILL" handler="AttackHandler" acceptedPrepositions="WITH">
@@ -177,6 +179,12 @@
                 EXAM [adjective] &lt;noun&gt;; Show a more detailed description of an item (either in a location or a carried item)
                 Use EXAM ALL to examine everything in the current location
             </help>
+            <adverbs>
+                <adverb adverbs="WITH" handler="ItemActionListener">
+                    <rule name="CheckTargetObjectIsNull" override="ExamineHandler"/>
+                    <rule name="CheckNoMatchAndNormalise" override="ExamineHandler" itemTag="viewer">You can't use :target: like that.</rule>
+                </adverb>
+            </adverbs>
         </verb>
         <verb synonyms="INVENTORY|INV|I" handler="InventoryHandler">
             <help>
@@ -199,10 +207,10 @@
                 <!-- PUT ON x (like WEAR) --> 
                 <adverb adverbs="OFF" handler="ItemActionListener"/>
                 <!--
-                <rules>
-                  Take x OFF y, maybe like HANG x ON y
-                  <rule name="CheckTargetObjectIsNotNull" override="DoTaskHandler"/>	
-                </rules>
+                  <rules>
+                    Take x OFF y, maybe like HANG x ON y
+                    <rule name="CheckTargetObjectIsNotNull" override="DoTaskHandler"/>	
+                  </rules>
                 </adverb>   
                 -->
             </adverbs>
@@ -223,10 +231,11 @@
             </help>
             <adverbs defaultHandler="PutHandler">
                 <!-- PUT ON x (like WEAR) --> 
-                <adverb adverbs="ON" handler="ItemActionListener" itemTag="wearable">
+                <adverb adverbs="ON" handler="ItemActionListener">
                     <rules>
                         <!-- PUT x ON y, maybe like HANG x ON y --> 
                         <rule name="CheckTargetObjectIsNotNull" override="DoTaskHandler"/>
+                        <rule name="CheckNoMatchAndNormalise" override="DefaultHandler" itemTag="wearable">You can't wear that!</rule>
                     </rules>
                 </adverb>
                 <adverb adverbs="IN|INTO">
@@ -386,7 +395,7 @@
         </verb>
         <verb synonyms="PUSH" handler="DoTaskHandler">
             <help>
-                PUSH [adjective] &lt;noun&gt; &lt;direction&gt;; Push an objerct somewhere
+                PUSH [adjective] &lt;noun&gt; &lt;direction&gt;; Push an objerct somewhere or PUSH a button
             </help>
         </verb>
         <verb synonyms="REMOVE" handler="DoTaskHandler" acceptedPrepositions="FROM">
@@ -415,8 +424,16 @@
                 SWITCH ON|OFF [adjective] &lt;noun&gt;; SWITCH an object ON or OFF
             </help>
             <adverbs>
-                <adverb adverbs="ON" handler="ItemActionListener" itemTag="activatable" itemTagFailureText="Is it on already?"/>
-                <adverb adverbs="OFF" handler="ItemActionListener" itemTag="deactivatable" itemTagFailureText="Is it currently off?"/>
+                <adverb adverbs="ON" handler="ItemActionListener">
+                    <rules>
+                        <rule name="CheckNoMatchAndNormalise" override="DefaultHandler" itemTag="activatable">Is it on already?</rule>
+                    </rules>
+                </adverb>
+                <adverb adverbs="OFF" handler="ItemActionListener">
+                    <rules>
+                        <rule name="CheckNoMatchAndNormalise" override="DefaultHandler" itemTag="deactivatable">Is it currently off?</rule>
+                    </rules>                    
+                </adverb>
             </adverbs>
         </verb>
         <verb synonyms="THROW" handler="DoTaskHandler" acceptedPrepositions="AT">
